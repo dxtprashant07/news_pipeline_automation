@@ -135,8 +135,12 @@ def start_all_pipelines(SessionFactory, settings):
         scheduler.shutdown(wait=False)
         sys.exit(0)
 
-    signal.signal(signal.SIGINT,  _shutdown)
-    signal.signal(signal.SIGTERM, _shutdown)
+    # Signals can only be registered from the main thread. When `manage.py start`
+    # runs the scheduler in a daemon thread, the process exits with the dashboard.
+    import threading
+    if threading.current_thread() is threading.main_thread():
+        signal.signal(signal.SIGINT,  _shutdown)
+        signal.signal(signal.SIGTERM, _shutdown)
 
     logger.info(
         f"Scheduler started — "
