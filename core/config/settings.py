@@ -48,6 +48,14 @@ class Settings(BaseSettings):
     article_model: str = "llama-3.3-70b-versatile"
     seo_model: str = ""          # falls back to article_model if empty
 
+    # Humanizer model — the FINAL rewrite pass runs through THIS model, which
+    # should be a DIFFERENT family than article_model. AI detectors fingerprint
+    # the generating model (e.g. QuillBot reports "AI source: Meta" for Llama),
+    # so rewriting the draft with another family strips that signature. Empty =
+    # auto-pick a different-family model from whichever API keys are configured.
+    humanizer_model: str = ""
+    humanizer_temperature: float = 1.15   # higher temp → higher perplexity
+
     # ── Fact Verification (Stage 3) ────────────────────────
     bing_search_api_key: str = ""
     min_verification_sources: int = 3

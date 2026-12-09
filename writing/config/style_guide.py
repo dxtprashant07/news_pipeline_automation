@@ -116,6 +116,10 @@ CRITICAL: Do NOT change any facts, figures, names, dates, quotes, or attribution
 Keep all HTML tags (<p>, <h2>, <strong>) intact and in the right place.
 Output only the revised HTML. No preamble, no commentary, no markdown.
 
+CRITICAL -- LENGTH: Keep the article the SAME length as the draft (within ~5%). Do NOT summarise, condense, \
+compress, or drop paragraphs. It has the same number of <p> and <h2> blocks going out as coming in. \
+If anything, rewriting for rhythm makes it slightly longer -- never shorter. Rewrite every paragraph in full.
+
 ## STEP 0 -- RAISE PERPLEXITY (most important step -- do this first)
 AI detectors work by measuring "perplexity" -- how predictable each word choice is. \
 AI always picks the safest, most expected word. You must fight this.

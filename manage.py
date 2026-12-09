@@ -17,6 +17,15 @@ Usage:
 import argparse
 import sys
 
+# Windows consoles default to cp1252, which can't encode the Unicode arrows and
+# symbols in our status output (e.g. "discover → verify → write"). Without this,
+# a harmless print() crashes the whole command. Force UTF-8 on the streams.
+for _stream in (sys.stdout, sys.stderr):
+    try:
+        _stream.reconfigure(encoding="utf-8")
+    except (AttributeError, ValueError):
+        pass
+
 from core.config.settings import get_settings
 from core.utils.logger import setup_logger, update_secrets
 from core.db.session import get_session_factory

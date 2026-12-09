@@ -55,7 +55,14 @@ def _is_openai(model: str) -> bool:
 
 
 def _is_groq(model: str) -> bool:
-    return model.lower().startswith(("llama-", "mixtral-", "gemma", "qwen-", "deepseek-"))
+    # Groq hosts several families, including namespaced IDs like
+    # "openai/gpt-oss-120b", "qwen/qwen3-32b" and "meta-llama/llama-4-scout".
+    # These are Groq-hosted open models, NOT the OpenAI/Anthropic APIs.
+    m = model.lower()
+    return m.startswith((
+        "llama-", "mixtral-", "gemma", "qwen", "deepseek", "allam-",
+        "meta-llama/", "openai/gpt-oss", "groq/", "moonshotai/",
+    ))
 
 
 def _is_gemini(model: str) -> bool:
@@ -63,7 +70,7 @@ def _is_gemini(model: str) -> bool:
 
 
 def _call_anthropic(*, model: str, api_key: str, system_text: str, user_text: str,
-                    max_tokens: int, cache_system: bool = True) -> str:
+                    max_tokens: int, cache_system: bool = True, temperature: float | None = None) -> str:
     import anthropic
     client = anthropic.Anthropic(api_key=api_key)
     system_block: dict[str, Any] = {"type": "text", "text": system_text}
@@ -72,7 +79,7 @@ def _call_anthropic(*, model: str, api_key: str, system_text: str, user_text: st
     response = client.messages.create(
         model=model,
         max_tokens=max_tokens,
-        temperature=1.0,
+        temperature=temperature if temperature is not None else 1.0,
         system=[system_block],
         messages=[{"role": "user", "content": user_text}],
     )
@@ -84,13 +91,13 @@ def _call_anthropic(*, model: str, api_key: str, system_text: str, user_text: st
 
 
 def _call_openai(*, model: str, api_key: str, system_text: str, user_text: str,
-                 max_tokens: int, **_) -> str:
+                 max_tokens: int, temperature: float | None = None, **_) -> str:
     import openai as oai
     client = oai.OpenAI(api_key=api_key)
     response = client.chat.completions.create(
         model=model,
         max_tokens=max_tokens,
-        temperature=1.0,
+        temperature=temperature if temperature is not None else 1.0,
         messages=[
             {"role": "system", "content": system_text},
             {"role": "user",   "content": user_text},
@@ -101,7 +108,7 @@ def _call_openai(*, model: str, api_key: str, system_text: str, user_text: str,
 
 
 def _call_groq(*, model: str, api_key: str, system_text: str, user_text: str,
-               max_tokens: int, **_) -> str:
+               max_tokens: int, temperature: float | None = None, **_) -> str:
     import time
     import openai as oai
     # Groq free tier TPM = 6000 (input tokens + requested output tokens combined).
@@ -111,20 +118,28 @@ def _call_groq(*, model: str, api_key: str, system_text: str, user_text: str,
     client = oai.OpenAI(api_key=api_key, base_url="https://api.groq.com/openai/v1")
     caps = [min(max_tokens, 2000), min(max_tokens, 1000)]
 
+    # gpt-oss / qwen3 are REASONING models: they spend completion tokens thinking
+    # before answering, which can starve the actual output. Force low reasoning
+    # effort so the token budget goes to the rewrite, not the scratchpad.
+    extra: dict[str, Any] = {}
+    if "gpt-oss" in model.lower() or "qwen3" in model.lower():
+        extra["reasoning_effort"] = "low"
+
     for cap_idx, groq_max in enumerate(caps):
         for attempt in range(3):
             try:
                 response = client.chat.completions.create(
                     model=model,
                     max_tokens=groq_max,
-                    temperature=0.9,
+                    temperature=temperature if temperature is not None else 0.9,
                     messages=[
                         {"role": "system", "content": system_text},
                         {"role": "user",   "content": user_text},
                     ],
+                    **extra,
                 )
                 logger.debug(f"Groq {model}: total_tokens={response.usage.total_tokens}, cap={groq_max}")
-                return response.choices[0].message.content.strip()
+                return (response.choices[0].message.content or "").strip()
             except oai.RateLimitError as exc:
                 err_body = str(exc)
                 # "tokens" type = request too large for TPM — reduce cap and retry
@@ -151,7 +166,7 @@ def _call_groq(*, model: str, api_key: str, system_text: str, user_text: str,
 
 
 def _call_gemini(*, model: str, api_key: str, system_text: str, user_text: str,
-                 max_tokens: int, **_) -> str:
+                 max_tokens: int, temperature: float | None = None, **_) -> str:
     import time
     import requests
     model_path = model if model.startswith("models/") else f"models/{model}"
@@ -168,7 +183,7 @@ def _call_gemini(*, model: str, api_key: str, system_text: str, user_text: str,
                 "contents": [{"role": "user", "parts": [{"text": user_text}]}],
                 "generationConfig": {
                     "maxOutputTokens": output_tokens,
-                    "temperature": 0.9,
+                    "temperature": temperature if temperature is not None else 0.9,
                 },
             },
             timeout=120,
@@ -204,20 +219,21 @@ def _call_gemini(*, model: str, api_key: str, system_text: str, user_text: str,
 
 
 def _dispatch(*, model: str, api_key: str, system_text: str, user_text: str,
-              max_tokens: int, cache_system: bool = True) -> str:
+              max_tokens: int, cache_system: bool = True, temperature: float | None = None) -> str:
     """Route a single call to the right provider using the given key."""
     if _is_anthropic(model):
         return _call_anthropic(model=model, api_key=api_key, system_text=system_text,
-                               user_text=user_text, max_tokens=max_tokens, cache_system=cache_system)
+                               user_text=user_text, max_tokens=max_tokens,
+                               cache_system=cache_system, temperature=temperature)
     if _is_groq(model):
         return _call_groq(model=model, api_key=api_key, system_text=system_text,
-                          user_text=user_text, max_tokens=max_tokens)
+                          user_text=user_text, max_tokens=max_tokens, temperature=temperature)
     if _is_gemini(model):
         return _call_gemini(model=model, api_key=api_key, system_text=system_text,
-                            user_text=user_text, max_tokens=max_tokens)
+                            user_text=user_text, max_tokens=max_tokens, temperature=temperature)
     if _is_openai(model):
         return _call_openai(model=model, api_key=api_key, system_text=system_text,
-                            user_text=user_text, max_tokens=max_tokens)
+                            user_text=user_text, max_tokens=max_tokens, temperature=temperature)
     raise ValueError(
         f"Cannot infer AI provider from model '{model}'. "
         "Use claude-*, gemini-*, gpt-*, o1-*, o3-*, o4-*, llama-*, mixtral-*, or gemma*."
@@ -246,6 +262,7 @@ def generate(
     user_text: str,
     max_tokens: int,
     cache_system: bool = True,
+    temperature: float | None = None,
 ) -> str:
     """
     Route to the correct AI provider and return generated text.
@@ -269,7 +286,8 @@ def generate(
     primary_error: Exception | None = None
     try:
         return _dispatch(model=model, api_key=key, system_text=system_text,
-                         user_text=user_text, max_tokens=max_tokens, cache_system=cache_system)
+                         user_text=user_text, max_tokens=max_tokens,
+                         cache_system=cache_system, temperature=temperature)
     except Exception as exc:
         primary_error = exc
         logger.warning(f"Primary model '{model}' failed: {exc!r} — trying fallbacks")
@@ -301,7 +319,8 @@ def generate(
         try:
             logger.info(f"  Fallback: using '{fb_model}' ({provider})")
             result = _dispatch(model=fb_model, api_key=fb_key, system_text=system_text,
-                               user_text=user_text, max_tokens=max_tokens, cache_system=False)
+                               user_text=user_text, max_tokens=max_tokens,
+                               cache_system=False, temperature=temperature)
             logger.info(f"  Fallback '{fb_model}' succeeded")
             return result
         except Exception as fb_exc:
