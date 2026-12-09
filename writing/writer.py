@@ -18,14 +18,14 @@ logger = get_logger("writing.writer")
 # can't fingerprint the generating model (QuillBot etc. report "AI source: Meta"
 # for Llama output — rewriting with Gemini/Claude strips that signature).
 _HUMANIZER_BY_PROVIDER = {
-    "gemini":    "gemini-2.0-flash",
+    "gemini":    "gemini-flash-latest",
     "anthropic": "claude-haiku-4-5-20251001",
     "openai":    "gpt-4o-mini",
-    "groq":      "llama-3.3-70b-versatile",
+    "groq":      "qwen/qwen3.8-27b",
 }
 # Preference order when auto-picking: models that tend to read as more "human"
 # and are cheap, before falling back to the same family as the draft.
-_HUMANIZER_PREFERENCE = ("gemini", "anthropic", "openai", "groq")
+_HUMANIZER_PREFERENCE = ("groq", "gemini", "anthropic", "openai")
 
 
 def _model_family(model: str) -> str:

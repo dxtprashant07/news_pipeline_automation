@@ -18,22 +18,26 @@ logger = get_logger("writing.ai_client")
 
 # Deprecated or renamed model aliases → current working names
 _MODEL_ALIASES: dict[str, str] = {
-    "gemini-1.5-flash":           "gemini-2.0-flash",
-    "gemini-1.5-flash-latest":    "gemini-2.0-flash",
-    "gemini-1.5-flash-001":       "gemini-2.0-flash",
-    "gemini-1.5-flash-002":       "gemini-2.0-flash",
-    "gemini-1.5-pro":             "gemini-2.0-flash",
-    "gemini-1.5-pro-latest":      "gemini-2.0-flash",
-    "gemini-1.0-pro":             "gemini-2.0-flash",
-    "gemini-pro":                 "gemini-2.0-flash",
+    "gemini-1.5-flash":           "gemini-flash-latest",
+    "gemini-1.5-flash-latest":    "gemini-flash-latest",
+    "gemini-1.5-flash-001":       "gemini-flash-latest",
+    "gemini-1.5-flash-002":       "gemini-flash-latest",
+    "gemini-1.5-pro":             "gemini-flash-latest",
+    "gemini-1.5-pro-latest":      "gemini-flash-latest",
+    "gemini-1.0-pro":             "gemini-flash-latest",
+    "gemini-pro":                 "gemini-flash-latest",
+    "gemini-2.0-flash":           "gemini-flash-latest",
+    "llama-3.3-70b-versatile":    "openai/gpt-oss-120b",
+    "llama-3.1-8b-instant":       "openai/gpt-oss-20b",
+    "qwen/qwen3-32b":             "qwen/qwen3.8-27b",
     "gpt-4-turbo":                "gpt-4o",
     "gpt-4-turbo-preview":        "gpt-4o",
 }
 
 # Fallback model to use when a provider key is available but the primary model failed
 _FALLBACK_MODEL = {
-    "groq":      "llama-3.3-70b-versatile",
-    "gemini":    "gemini-2.0-flash",
+    "groq":      "openai/gpt-oss-120b",
+    "gemini":    "gemini-flash-latest",
     "anthropic": "claude-haiku-4-5-20251001",
     "openai":    "gpt-4o-mini",
 }

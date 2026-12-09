@@ -45,7 +45,7 @@ class Settings(BaseSettings):
     # Model routing — provider inferred from model name prefix:
     #   claude-*             → Anthropic   |  gpt-* / o1-* → OpenAI
     #   gemini-*             → Google      |  llama-* / mixtral-* / gemma* → Groq
-    article_model: str = "llama-3.3-70b-versatile"
+    article_model: str = "openai/gpt-oss-120b"
     seo_model: str = ""          # falls back to article_model if empty
 
     # Humanizer model — the FINAL rewrite pass runs through THIS model, which
@@ -53,7 +53,7 @@ class Settings(BaseSettings):
     # the generating model (e.g. QuillBot reports "AI source: Meta" for Llama),
     # so rewriting the draft with another family strips that signature. Empty =
     # auto-pick a different-family model from whichever API keys are configured.
-    humanizer_model: str = ""
+    humanizer_model: str = "qwen/qwen3.8-27b"
     humanizer_temperature: float = 1.15   # higher temp → higher perplexity
 
     # ── Fact Verification (Stage 3) ────────────────────────
